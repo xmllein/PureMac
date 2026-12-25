@@ -66,11 +66,22 @@ struct MenuBarMonitorView: View {
 
     var body: some View {
         VStack(spacing: 12) {
-            HStack(spacing: 9) {
+            HStack(spacing: 10) {
                 Image(nsImage: NSApp.applicationIconImage)
-                    .resizable().frame(width: 29, height: 29)
+                    .resizable().frame(width: 30, height: 30)
                     .accessibilityHidden(true)
-                Text("System Monitor").font(.headline)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("System Monitor").font(.headline)
+                    HStack(spacing: 5) {
+                        let elevated = !sample.exceeded.isEmpty || sample.alert != nil
+                        Circle()
+                            .fill(sample.values.isEmpty ? Color.secondary : (elevated ? Tint.orange : Tint.teal))
+                            .frame(width: 6, height: 6)
+                        Text(sample.values.isEmpty ? "Unavailable" : (elevated ? "High usage" : "Within limits"))
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                    }
+                }
                 Spacer()
                 Button { open(.settings, false) } label: {
                     Image(systemName: "gearshape").frame(width: 24, height: 24)
@@ -192,18 +203,25 @@ struct MenuBarMonitorView: View {
                 Text("Measuring apps and processes…").foregroundStyle(.secondary)
             } else {
                 ForEach(rows) { row in
-                    HStack(spacing: 7) {
+                    HStack(spacing: 8) {
                         if let icon = processes.icon(for: row) {
-                            Image(nsImage: icon).resizable().frame(width: 16, height: 16).accessibilityHidden(true)
+                            Image(nsImage: icon).resizable().frame(width: 18, height: 18).accessibilityHidden(true)
                         }
                         Text(verbatim: row.name).lineLimit(1).truncationMode(.middle)
-                        Spacer()
-                        if sort == .cpu {
-                            Text(verbatim: MenuMetric.cpu.format(row.cpuFraction.map { $0 * 100 }))
-                        } else {
-                            Text(ByteCountFormatter.string(fromByteCount: Int64(clamping: row.residentBytes), countStyle: .memory))
+                        Spacer(minLength: 4)
+                        Group {
+                            if sort == .cpu {
+                                Text(verbatim: MenuMetric.cpu.format(row.cpuFraction.map { $0 * 100 }))
+                            } else {
+                                Text(ByteCountFormatter.string(fromByteCount: Int64(clamping: row.residentBytes), countStyle: .memory))
+                            }
                         }
+                        .font(.caption.weight(.semibold).monospacedDigit())
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(Color.primary.opacity(0.06), in: Capsule())
                     }
+                    .padding(.vertical, 2)
                     .accessibilityElement(children: .combine)
                 }
             }
@@ -250,7 +268,7 @@ private struct MenuBarMeter: View {
     var body: some View {
         let high = sample.aboveLimit(metric)
         let fraction = min(1, max(0, (sample.values[metric] ?? 0) / 100))
-        VStack(spacing: 5) {
+        VStack(spacing: 6) {
             HStack(spacing: 6) {
                 Text(metric.name).fontWeight(.medium)
                 if high {
@@ -262,32 +280,40 @@ private struct MenuBarMeter: View {
                 if detail.isEmpty || metric == .memory {
                     Canvas { context, size in
                         guard history.count > 1 else { return }
-                        var path = Path()
+                        var line = Path()
                         for (index, value) in history.enumerated() {
                             let point = CGPoint(x: size.width * CGFloat(index) / CGFloat(history.count - 1),
                                                 y: size.height * (1 - min(1, value / 100)))
-                            if index == 0 { path.move(to: point) }
-                            else { path.addLine(to: point) }
+                            if index == 0 { line.move(to: point) }
+                            else { line.addLine(to: point) }
                         }
-                        context.stroke(path, with: .color(tint), lineWidth: 1.5)
+                        var fill = line
+                        fill.addLine(to: CGPoint(x: size.width, y: size.height))
+                        fill.addLine(to: CGPoint(x: 0, y: size.height))
+                        fill.closeSubpath()
+                        context.fill(fill, with: .color(tint.opacity(0.14)))
+                        context.stroke(line, with: .color(tint), lineWidth: 1.5)
                     }
                     .frame(maxWidth: metric == .memory ? 54 : 94, maxHeight: 16)
                     .frame(height: 16)
                     .accessibilityHidden(true)
                 }
                 if !detail.isEmpty {
-                    Text(detail).font(.caption).lineLimit(1).minimumScaleFactor(0.8)
+                    Text(detail).font(.caption).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8)
                 }
                 Text(sample.detail(metric)).fontWeight(.semibold).frame(minWidth: 42, alignment: .trailing)
             }
             GeometryReader { proxy in
-                Capsule().fill(Color.primary.opacity(0.09))
+                Capsule().fill(Color.primary.opacity(0.08))
                     .overlay(alignment: .leading) {
                         Capsule().fill(tint).frame(width: proxy.size.width * fraction)
                     }
             }
-            .frame(height: 5)
+            .frame(height: 6)
         }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 8)
+        .background(Color.primary.opacity(0.035), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
         .accessibilityElement(children: .combine)
     }
 }

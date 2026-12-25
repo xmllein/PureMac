@@ -12,17 +12,55 @@ struct CleanupReviewSheet: View {
 
     var body: some View {
         let operations = groups
+        let totalBytes = selection.items.reduce(Int64(0)) { $0 + $1.size }
+        let permanentCount = operations[.delete]?.count ?? 0
+        let trashCount = operations[.trash]?.count ?? 0
+        let isPermanentOnly = operations.count == 1 && permanentCount > 0
+        let isTrashOnly = operations.count == 1 && trashCount > 0
+        let headerTint: Color = isTrashOnly ? Tint.orange : Tint.red
+        let headerSymbol = isTrashOnly ? "trash" : "exclamationmark.triangle.fill"
+
         VStack(alignment: .leading, spacing: 0) {
-            VStack(alignment: .leading, spacing: 7) {
-                Text("Review removal")
-                    .font(.title2.weight(.semibold))
-                    .accessibilityAddTraits(.isHeader)
-                Text("Selected: \(selection.items.count) · \(ByteCountFormatter.string(fromByteCount: selection.items.reduce(0) { $0 + $1.size }, countStyle: .file))")
-                    .font(.body.monospacedDigit())
-                explanation(for: operations)
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(alignment: .top, spacing: 12) {
+                    ZStack {
+                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            .fill(headerTint.opacity(0.14))
+                            .frame(width: 38, height: 38)
+                        Image(systemName: headerSymbol)
+                            .font(.system(size: 17, weight: .semibold))
+                            .foregroundStyle(headerTint)
+                    }
+                    .accessibilityHidden(true)
+
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack(spacing: 8) {
+                            Text("Review removal")
+                                .font(.title2.weight(.semibold))
+                                .accessibilityAddTraits(.isHeader)
+                            Spacer(minLength: 4)
+                            riskBadge(isPermanentOnly: isPermanentOnly, isTrashOnly: isTrashOnly)
+                        }
+                        explanation(for: operations)
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+
+                HStack(spacing: 10) {
+                    summaryChip(title: "Selected", value: "\(selection.items.count)", tint: .primary)
+                    summaryChip(
+                        title: "Total size",
+                        value: ByteCountFormatter.string(fromByteCount: totalBytes, countStyle: .file),
+                        tint: headerTint
+                    )
+                    if permanentCount > 0 && trashCount > 0 {
+                        summaryChip(title: "Permanent", value: "\(permanentCount)", tint: Tint.red)
+                        summaryChip(title: "Trash", value: "\(trashCount)", tint: Tint.orange)
+                    }
+                    Spacer(minLength: 0)
+                }
             }
             .padding(20)
 
@@ -64,6 +102,31 @@ struct CleanupReviewSheet: View {
         .onDisappear { appState.showCleanConfirmation = false }
     }
 
+    private func riskBadge(isPermanentOnly: Bool, isTrashOnly: Bool) -> some View {
+        let label: LocalizedStringKey = isPermanentOnly ? "Permanent" : (isTrashOnly ? "Recoverable" : "Mixed")
+        let tint: Color = isTrashOnly ? Tint.orange : Tint.red
+        return Text(label)
+            .font(.caption2.weight(.semibold))
+            .foregroundStyle(tint)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 3)
+            .background(tint.opacity(0.14), in: Capsule())
+    }
+
+    private func summaryChip(title: LocalizedStringKey, value: String, tint: Color) -> some View {
+        HStack(spacing: 5) {
+            Text(title)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            Text(verbatim: value)
+                .font(.caption.weight(.semibold).monospacedDigit())
+                .foregroundStyle(tint)
+        }
+        .padding(.horizontal, 9)
+        .padding(.vertical, 5)
+        .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+    }
+
     @ViewBuilder private func explanation(for operations: [CleanupOperation: [CleanableItem]]) -> some View {
         if operations.count == 1, operations[.delete] != nil {
             Text("This will permanently delete the selected files. This cannot be undone.")
@@ -103,17 +166,25 @@ struct CleanupReviewSheet: View {
                         if item.id != items.last?.id { Divider().padding(.horizontal, 20) }
                     }
                 } header: {
-                    HStack(alignment: .firstTextBaseline, spacing: 12) {
+                    let badgeTint: Color = operation == .delete ? Tint.red : Tint.orange
+                    HStack(alignment: .center, spacing: 8) {
+                        Circle()
+                            .fill(badgeTint)
+                            .frame(width: 7, height: 7)
+                            .accessibilityHidden(true)
                         Text(operation.title)
                             .font(.headline)
                             .accessibilityAddTraits(.isHeader)
                         Spacer(minLength: 0)
                         Text("Items: \(items.count)")
-                            .font(.caption.monospacedDigit())
-                            .foregroundStyle(.secondary)
+                            .font(.caption2.weight(.medium).monospacedDigit())
+                            .foregroundStyle(badgeTint)
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 2)
+                            .background(badgeTint.opacity(0.12), in: Capsule())
                     }
                     .padding(.horizontal, 20)
-                    .padding(.vertical, 7)
+                    .padding(.vertical, 8)
                     .frame(maxWidth: .infinity)
                     .background(Color(nsColor: .windowBackgroundColor))
                     .overlay(alignment: .bottom) { Divider() }

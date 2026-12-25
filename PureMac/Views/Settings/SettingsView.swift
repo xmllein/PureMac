@@ -581,8 +581,8 @@ struct AboutSettingsView: View {
             }
 
             Section {
-                Link("GitHub Repository", destination: URL(string: "https://github.com/momenbasel/PureMac")!)
-                Link("Report an Issue", destination: URL(string: "https://github.com/momenbasel/PureMac/issues")!)
+                Link("GitHub Repository", destination: URL(string: "https://github.com/xmllein/PureMac")!)
+                Link("Report an Issue", destination: URL(string: "https://github.com/xmllein/PureMac/issues")!)
             }
 
             Section {

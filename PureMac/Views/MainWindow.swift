@@ -31,11 +31,11 @@ struct MainWindow: View {
     @State private var toolDestination: AppSection?
     @State private var returnFocus: ToolReturnFocus?
     @State private var columnVisibility: NavigationSplitViewVisibility = .all
-    @State private var cleanupExpanded = false
-    @State private var advancedToolsExpanded = false
-    @State private var careExpanded = true
-    @State private var applicationsExpanded = true
-    @State private var toolsExpanded = true
+    @AppStorage("sidebar.expanded.cleanup") private var cleanupExpanded = false
+    @AppStorage("sidebar.expanded.advancedTools") private var advancedToolsExpanded = false
+    @AppStorage("sidebar.expanded.care") private var careExpanded = true
+    @AppStorage("sidebar.expanded.applications") private var applicationsExpanded = true
+    @AppStorage("sidebar.expanded.tools") private var toolsExpanded = true
     @FocusState private var focusedSection: AppSection?
     @Environment(\.interfaceMotionEnabled) private var motionEnabled
     @Environment(\.colorScheme) private var scheme
@@ -224,9 +224,19 @@ struct MainWindow: View {
     private func cleanupGroup(
         _ title: LocalizedStringKey, symbol: String, categories: [CleaningCategory], expanded: Binding<Bool>
     ) -> some View {
+        let groupTotal = categories.reduce(Int64(0)) { $0 + (appState.categoryResults[$1]?.totalSize ?? 0) }
         InlineDisclosure(isExpanded: expanded, spacing: 7, headerPadding: EdgeInsets(top: 7, leading: 6, bottom: 7, trailing: 8)) {
             Image(systemName: symbol).frame(width: 19).foregroundStyle(palette.secondary).accessibilityHidden(true)
             Text(title).foregroundStyle(palette.ink).lineLimit(2)
+            Spacer(minLength: 4)
+            if groupTotal > 0 {
+                Text(verbatim: ByteCountFormatter.string(fromByteCount: groupTotal, countStyle: .file))
+                    .font(.caption2.monospacedDigit())
+                    .foregroundStyle(palette.secondary)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 2)
+                    .background(Color.primary.opacity(0.06), in: Capsule())
+            }
         }
         .font(.system(size: 13))
         .sidebarRow()
@@ -300,8 +310,14 @@ struct MainWindow: View {
                 Spacer(minLength: 2)
                 if let badge {
                     Text(verbatim: badge)
-                        .font(.caption.monospacedDigit())
-                        .foregroundStyle(palette.secondary)
+                        .font(.caption2.weight(.medium).monospacedDigit())
+                        .foregroundStyle(section == selectedSection ? palette.blue : palette.secondary)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(
+                            (section == selectedSection ? palette.blue.opacity(0.14) : Color.primary.opacity(0.05)),
+                            in: Capsule()
+                        )
                 }
             }
             .padding(.horizontal, 8)
@@ -310,6 +326,12 @@ struct MainWindow: View {
                 if section == selectedSection {
                     RoundedRectangle(cornerRadius: 10, style: .continuous)
                         .fill(palette.selection)
+                        .overlay(alignment: .leading) {
+                            Capsule()
+                                .fill(palette.blue)
+                                .frame(width: 3, height: 16)
+                                .padding(.leading, 2)
+                        }
                 }
             }
             .contentShape(Rectangle())
@@ -418,11 +440,37 @@ struct MainWindow: View {
     }
 
     private var sidebarFooter: some View {
-        VStack(spacing: 0) {
+        VStack(spacing: 4) {
             Divider()
+            Button(action: showToolSwitcher) {
+                HStack(spacing: 7) {
+                    Image(systemName: "magnifyingglass")
+                        .font(.caption)
+                        .foregroundStyle(palette.secondary)
+                    Text("Find a Tool")
+                        .font(.system(size: 12))
+                        .foregroundStyle(palette.secondary)
+                    Spacer(minLength: 4)
+                    Text(verbatim: "⌘K")
+                        .font(.system(size: 10, weight: .medium).monospaced())
+                        .foregroundStyle(palette.secondary)
+                        .padding(.horizontal, 5)
+                        .padding(.vertical, 1.5)
+                        .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 4, style: .continuous))
+                }
+                .padding(.horizontal, 9)
+                .padding(.vertical, 6)
+                .background(Color.primary.opacity(0.035), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .padding(.horizontal, 10)
+            .padding(.top, 6)
+            .accessibilityLabel("Find a Tool")
+
             navRow(.settings)
                 .padding(.horizontal, 10)
-                .padding(.vertical, 6)
+                .padding(.bottom, 6)
         }
     }
 
